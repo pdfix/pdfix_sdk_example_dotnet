@@ -158,41 +158,44 @@ namespace PDFix.App.Module
         // Writes the result of every action of the batch.
         private static void LogSummary(Pdfix pdfix, PsCommand command, Log log)
         {
-            using JsonDocument output = ReadOutput(pdfix, command);
-            if (output == null ||
-                !output.RootElement.TryGetProperty("commands", out JsonElement commands) ||
-                commands.ValueKind != JsonValueKind.Array)
-                return;
-
-            log.Write("Summary:");
-            foreach (JsonElement cmd in commands.EnumerateArray())
+            // using statement, not a using declaration: the net48 build compiles as C# 7.3
+            using (JsonDocument output = ReadOutput(pdfix, command))
             {
-                string title = GetString(cmd, "title");
-                if (string.IsNullOrEmpty(title))
-                    title = GetString(cmd, "name") ?? "action";
+                if (output == null ||
+                    !output.RootElement.TryGetProperty("commands", out JsonElement commands) ||
+                    commands.ValueKind != JsonValueKind.Array)
+                    return;
 
-                int exitCode = 0;
-                string message = "";
-                if (cmd.TryGetProperty("status", out JsonElement status))
+                log.Write("Summary:");
+                foreach (JsonElement cmd in commands.EnumerateArray())
                 {
-                    int.TryParse(GetString(status, "exit_code"), out exitCode);
-                    message = GetString(status, "message") ?? "";
-                }
+                    string title = GetString(cmd, "title");
+                    if (string.IsNullOrEmpty(title))
+                        title = GetString(cmd, "name") ?? "action";
 
-                if (exitCode != 0)
-                {
-                    log.Write($"  [FAILED] {title} - {message}");
-                    continue;
-                }
+                    int exitCode = 0;
+                    string message = "";
+                    if (cmd.TryGetProperty("status", out JsonElement status))
+                    {
+                        int.TryParse(GetString(status, "exit_code"), out exitCode);
+                        message = GetString(status, "message") ?? "";
+                    }
 
-                var changes = new List<string>();
-                if (cmd.TryGetProperty("report", out JsonElement report) &&
-                    report.ValueKind == JsonValueKind.Object)
-                {
-                    foreach (JsonProperty item in report.EnumerateObject())
-                        changes.Add($"{item.Name}: {item.Value}");
+                    if (exitCode != 0)
+                    {
+                        log.Write($"  [FAILED] {title} - {message}");
+                        continue;
+                    }
+
+                    var changes = new List<string>();
+                    if (cmd.TryGetProperty("report", out JsonElement report) &&
+                        report.ValueKind == JsonValueKind.Object)
+                    {
+                        foreach (JsonProperty item in report.EnumerateObject())
+                            changes.Add($"{item.Name}: {item.Value}");
+                    }
+                    log.Write($"  [OK]     {title}" + (changes.Count > 0 ? $" ({string.Join(", ", changes)})" : ""));
                 }
-                log.Write($"  [OK]     {title}" + (changes.Count > 0 ? $" ({string.Join(", ", changes)})" : ""));
             }
         }
 
@@ -217,7 +220,7 @@ namespace PDFix.App.Module
             PdfDoc doc = null;
             PsStream cmdStm = null;
 
-            using var log = new Log(logPath);
+            Log log = new Log(logPath);
             try
             {
                 log.Write($"Batch command: {commandPath}");
@@ -264,6 +267,7 @@ namespace PDFix.App.Module
                     cmdStm.Destroy();
                 if (doc != null)
                     doc.Close();
+                log.Dispose();
             }
         }
     }
