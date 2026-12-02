@@ -128,6 +128,12 @@ namespace PDFix.App.Module
               outputPath + "/MakeAccessible.pdf",
               inputPath + "/make-accessible.json");
 
+            Console.WriteLine("BatchCommandLog Sample");
+            BatchCommandLog.Run(inputPath + "test.pdf",
+              outputPath + "/BatchCommandLog.pdf",
+              inputPath + "/make-accessible.json",
+              outputPath + "/BatchCommandLog.log");
+
             Console.WriteLine("TagContentInRect");
             TagContentInRect.Run( inputPath + "test.pdf",
                                   outputPath + "/TagContentInRect.pdf");
